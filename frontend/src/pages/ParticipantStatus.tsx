@@ -22,6 +22,9 @@ export default function ParticipantStatus(){
       if (msg.type === 'admin:action' && msg.action === 'finish') {
         navigate(`/complete/${roomId}?name=${encodeURIComponent(name)}`)
       }
+      if (msg.type === 'leaderboard:update') {
+        setLeaderboard(msg.entries || [])
+      }
     }
     wsRef.current = ws
     return () => ws.close()

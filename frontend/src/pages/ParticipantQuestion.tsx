@@ -47,7 +47,12 @@ export default function ParticipantQuestion(){
     <div style={{ padding: 24 }}>
       <h2>Question</h2>
       {question && (
-        <QuestionCard prompt={question.description} options={question.options || undefined} selected={selected} onSelect={setSelected} timeLeftMs={timeLeft} />
+        <QuestionCard prompt={question.description} options={question.options || undefined} selected={selected} onSelect={(opt) => {
+            if (selected) return
+            setSelected(opt)
+            const elapsed = 20000 - Math.max(0, Math.floor(timeLeft))
+            wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
+          }} timeLeftMs={timeLeft} />
       )}
     </div>
   )

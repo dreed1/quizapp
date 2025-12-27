@@ -16,6 +16,13 @@ export default function AdminControl() {
   }, [roomId])
 
   const send = (action: string) => wsRef.current?.send(JSON.stringify({ type: 'admin:action', action }))
+  const adjust = () => {
+    const name = prompt('Adjust score for name:')
+    const deltaStr = prompt('Delta (e.g., +50 or -25):')
+    if (!name || !deltaStr) return
+    const delta = parseInt(deltaStr, 10)
+    wsRef.current?.send(JSON.stringify({ type: 'admin:adjust', name, delta }))
+  }
 
   return (
     <div style={{ padding: 24 }}>
@@ -27,6 +34,7 @@ export default function AdminControl() {
         <button onClick={() => send('prev')}>Prev</button>
         <button onClick={() => send('next')}>Next</button>
         <button onClick={() => send('finish')}>Finish</button>
+        <button onClick={adjust}>Adjust Score</button>
       </div>
       <pre style={{ whiteSpace: 'pre-wrap', marginTop: 16 }}>{log.join('\n')}</pre>
     </div>

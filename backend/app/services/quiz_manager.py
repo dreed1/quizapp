@@ -18,6 +18,8 @@ class Room:
     admin_name: str
     connections: Dict[str, Connection] = field(default_factory=dict)  # by name
     state: Dict[str, Any] = field(default_factory=dict)
+    # cached leaderboard {name: score}
+    leaderboard: Dict[str, int] = field(default_factory=dict)
 
 class QuizManager:
     def __init__(self):

@@ -7,6 +7,7 @@ from ..models import Quiz, Question, QuestionType, QuizStatus
 from ..schemas import QuizCreate, QuizOut
 from ..services.quiz_manager import manager
 import json, os
+from uuid import uuid4
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -31,8 +32,10 @@ def create_room(fileName: str, adminName: str, db: Session = Depends(get_db)):
         payload = json.load(f)
     quiz_in = QuizCreate(**payload)
 
+    session_quiz_id = f"{quiz_in.quizId}:{uuid4().hex[:8]}"
+
     quiz = Quiz(
-        quizId=quiz_in.quizId,
+        quizId=session_quiz_id,
         title=quiz_in.title,
         description=quiz_in.description,
         status=quiz_in.status,
@@ -43,7 +46,7 @@ def create_room(fileName: str, adminName: str, db: Session = Depends(get_db)):
     for q in quiz_in.questions:
         db.merge(Question(
             questionId=q.questionId,
-            quizId=quiz.quizId,
+            quizId=session_quiz_id,
             description=q.description,
             type=q.type,
             options=json.dumps(q.options) if q.options else None,
@@ -51,8 +54,8 @@ def create_room(fileName: str, adminName: str, db: Session = Depends(get_db)):
         ))
     db.commit()
 
-    room_id = manager.create_room(quiz_id=quiz.quizId, admin_name=adminName)
-    return {"roomId": room_id, "quizId": quiz.quizId}
+    room_id = manager.create_room(quiz_id=session_quiz_id, admin_name=adminName)
+    return {"roomId": room_id, "quizId": session_quiz_id}
 
 @router.post("/control/{roomId}")
 async def admin_control(roomId: str, action: str):
