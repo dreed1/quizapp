@@ -65,6 +65,13 @@ async def websocket_endpoint(websocket: WebSocket, roomId: str):
             if data.get('type') == 'admin:action' and manager.is_admin(roomId, name):
                 await handle_admin_action(roomId, data.get('action'))
                 continue
+            if data.get('type') == 'admin:countdown' and manager.is_admin(roomId, name):
+                try:
+                    secs = int(data.get('seconds') or 5)
+                except Exception:
+                    secs = 5
+                await broadcast_countdown(roomId, secs)
+                continue
             if data.get('type') == 'admin:adjust' and manager.is_admin(roomId, name):
                 target = data.get('name')
                 delta = int(data.get('delta') or 0)
@@ -288,3 +295,9 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
         room.state['reveal_task'] = asyncio.create_task(_reveal())
     finally:
         db.close()
+
+
+async def broadcast_countdown(room_id: str, secs: int):
+    import time as _t
+    until = _t.time() + max(0, int(secs))
+    await manager.broadcast(room_id, {'type': 'lobby:countdown', 'until': until, 'seconds': int(secs)})

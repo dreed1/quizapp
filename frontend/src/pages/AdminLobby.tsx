@@ -7,6 +7,7 @@ export default function AdminLobby() {
   const [participants, setParticipants] = useState<string[]>([])
   const wsRef = useRef<WebSocket | null>(null)
   const navigate = useNavigate()
+  const sendCountdown = (secs: number) => wsRef.current?.send(JSON.stringify({ type: 'admin:countdown', seconds: secs }))
 
   useEffect(() => {
     if (!roomId) return
@@ -26,6 +27,7 @@ export default function AdminLobby() {
       <p>Room: {roomId}</p>
       <h3>Players</h3>
       <ul>{participants.map(p => <li key={p}>{p}</li>)}</ul>
+      <button onClick={() => sendCountdown(5)}>Send 5s Countdown</button>
       <button onClick={() => navigate(`/admin/control/${roomId}`)}>Begin Quiz</button>
     </div>
   )
