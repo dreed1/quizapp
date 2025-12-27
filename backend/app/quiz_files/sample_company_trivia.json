@@ -1,0 +1,24 @@
+{
+  "quizId": "company-trivia-001",
+  "title": "Company Trivia",
+  "description": "Test your knowledge about our company!",
+  "status": "LOBBY",
+  "currentQuestionIndex": 0,
+  "questionTimeLimitMillis": 20000,
+  "questions": [
+    {
+      "questionId": "q1",
+      "description": "What year was the company founded?",
+      "type": "MULTIPLE_CHOICE",
+      "options": ["2015", "2017", "2019", "2021"],
+      "correctAnswer": "2017"
+    },
+    {
+      "questionId": "q2",
+      "description": "Our main product uses Python.",
+      "type": "TRUE_FALSE",
+      "options": null,
+      "correctAnswer": "TRUE"
+    }
+  ]
+}
