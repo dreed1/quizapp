@@ -1,0 +1,38 @@
+{
+  "quizId": "simple-quiz-001",
+  "title": "Simple General Knowledge",
+  "description": "A few easy questions to test the pipeline.",
+  "status": "LOBBY",
+  "currentQuestionIndex": 0,
+  "questionTimeLimitMillis": 20000,
+  "questions": [
+    {
+      "questionId": "q1",
+      "description": "Is the sky blue?",
+      "type": "TRUE_FALSE",
+      "options": null,
+      "correctAnswer": "TRUE"
+    },
+    {
+      "questionId": "q2",
+      "description": "How many fingers does a human have?",
+      "type": "MULTIPLE_CHOICE",
+      "options": ["5", "8", "10", "12"],
+      "correctAnswer": "10"
+    },
+    {
+      "questionId": "q3",
+      "description": "Are humans mammals?",
+      "type": "TRUE_FALSE",
+      "options": null,
+      "correctAnswer": "TRUE"
+    },
+    {
+      "questionId": "q4",
+      "description": "How many states are in the United States of America?",
+      "type": "MULTIPLE_CHOICE",
+      "options": ["48", "49", "50", "51"],
+      "correctAnswer": "50"
+    }
+  ]
+}
