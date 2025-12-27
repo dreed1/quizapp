@@ -301,3 +301,17 @@ async def broadcast_countdown(room_id: str, secs: int):
     import time as _t
     until = _t.time() + max(0, int(secs))
     await manager.broadcast(room_id, {'type': 'lobby:countdown', 'until': until, 'seconds': int(secs)})
+    task = room.state.get('countdown_task')
+    if task:
+        try:
+            task.cancel()
+        except Exception:
+            pass
+    import asyncio as _a
+    async def _go():
+        try:
+            await _a.sleep(int(secs))
+            await handle_admin_action(room_id, 'start')
+        except _a.CancelledError:
+            return
+    room.state['countdown_task'] = _a.create_task(_go())

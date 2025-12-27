@@ -18,9 +18,9 @@ export default function ParticipantQuestion(){
 
   useEffect(() => {
     const start = Date.now()
-    const t = setInterval(() => setTimeLeft(20000 - (Date.now()-start)), 250)
+    const t = setInterval(() => setTimeLeft(limit - (Date.now()-start)), 250)
     return () => clearInterval(t)
-  }, [])
+  }, [limit])
 
   useEffect(() => {
     (async () => {
@@ -48,6 +48,9 @@ export default function ParticipantQuestion(){
       }
       if (msg.type === 'question:reveal') {
         setReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })
+        try {
+          if (roomId) sessionStorage.setItem(`lastReveal:${roomId}`, JSON.stringify({ questionId: msg.questionId, correctAnswer: msg.correctAnswer }))
+        } catch {}
       }
     }
     wsRef.current = ws

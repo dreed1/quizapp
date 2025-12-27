@@ -15,3 +15,17 @@ Full-stack realtime quiz webapp with FastAPI + Postgres backend and React + Type
 - Admin logs in with the reserved username `admin`.
 - Usernames are unique per room.
 
+
+
+## Migrations
+
+Dev auto-creates tables at startup. For schema changes in shared environments, use Alembic:
+
+- One-time setup already included under `backend/alembic`.
+- To run migrations inside the backend container:
+
+```
+docker compose exec backend alembic -c alembic.ini upgrade head
+```
+
+Example migration included: add `orderIndex` to `questions`.
