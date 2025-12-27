@@ -43,7 +43,7 @@ def create_room(fileName: str, adminName: str, db: Session = Depends(get_db)):
         questionTimeLimitMillis=quiz_in.questionTimeLimitMillis,
     )
     db.merge(quiz)
-    for q in quiz_in.questions:
+    for idx, q in enumerate(quiz_in.questions):
         db.merge(Question(
             questionId=q.questionId,
             quizId=session_quiz_id,
@@ -51,6 +51,7 @@ def create_room(fileName: str, adminName: str, db: Session = Depends(get_db)):
             type=q.type,
             options=json.dumps(q.options) if q.options else None,
             correctAnswer=q.correctAnswer,
+            orderIndex=idx,
         ))
     db.commit()
 

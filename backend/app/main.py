@@ -265,7 +265,7 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
         qs = db.query(Question).filter(Question.quizId == quiz.quizId).all()
         q = None
         if qs:
-            qs.sort(key=lambda x: x.questionId)
+            qs.sort(key=lambda x: getattr(x, 'orderIndex', 0))
             if 0 <= idx < len(qs):
                 q = qs[idx]
         if not q:
@@ -274,6 +274,7 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
         async def _reveal():
             try:
                 await asyncio.sleep(delay)
+                room.state['accepting'] = False
                 await manager.broadcast(room_id, {
                     'type': 'question:reveal',
                     'questionId': q.questionId,
@@ -281,6 +282,9 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
                 })
             except asyncio.CancelledError:
                 return
+        room.state['accepting'] = True
+        import time as _t
+        room.state['accept_until'] = _t.time() + max(0, (quiz.questionTimeLimitMillis or 0)/1000.0)
         room.state['reveal_task'] = asyncio.create_task(_reveal())
     finally:
         db.close()

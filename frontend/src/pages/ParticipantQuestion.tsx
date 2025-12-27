@@ -9,9 +9,11 @@ export default function ParticipantQuestion(){
   const name = sp.get('name') || ''
   const [selected, setSelected] = useState<string | undefined>()
   const [timeLeft, setTimeLeft] = useState<number>(20000)
-  const [question, setQuestion] = useState<{ description: string, options?: string[] } | null>(null)
+  const [limit, setLimit] = useState<number>(20000)
+  const [question, setQuestion] = useState<{ questionId: string, description: string, options?: string[]; type?: string } | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const navigate = useNavigate()
+  const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
   const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
 
   useEffect(() => {
@@ -27,7 +29,12 @@ export default function ParticipantQuestion(){
       const res = await fetch(`${(import.meta as any).env.VITE_BACKEND_HTTP || 'http://localhost:8000'}/participant/quiz/${info.quizId}`)
       const data = await res.json()
       const idx = data.quiz.currentQuestionIndex || 0
-      setQuestion(data.questions[idx])
+      setLimit(data.quiz.questionTimeLimitMillis || 20000)
+      let q = data.questions[idx]
+      if (q && !q.options && q.type === "TRUE_FALSE") {
+        q = { ...q, options: ["TRUE","FALSE"] }
+      }
+      setQuestion(q)
     })()
   }, [roomId])
 
@@ -54,7 +61,7 @@ export default function ParticipantQuestion(){
         <QuestionCard prompt={question.description} options={question.options || undefined} selected={selected} onSelect={(opt) => {
             if (selected) return
             setSelected(opt)
-            const elapsed = 20000 - Math.max(0, Math.floor(timeLeft))
+            const elapsed = limit - Math.max(0, Math.floor(timeLeft))
             wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
           }} timeLeftMs={timeLeft} revealCorrect={!!reveal} correctAnswer={reveal?.correctAnswer} />
       )}

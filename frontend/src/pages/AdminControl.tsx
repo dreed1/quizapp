@@ -6,11 +6,18 @@ export default function AdminControl() {
   const { roomId } = useParams()
   const wsRef = useRef<WebSocket | null>(null)
   const [log, setLog] = useState<string[]>([])
+  const [leaderboard, setLeaderboard] = useState<[string, number][]>([])
 
   useEffect(() => {
     if (!roomId) return
     const ws = connect(roomId, 'admin')
-    ws.onmessage = (ev) => setLog((l) => [...l, ev.data])
+    ws.onmessage = (ev) => {
+      setLog((l) => [...l, ev.data])
+      try {
+        const msg = JSON.parse(ev.data)
+        if (msg.type === "leaderboard:update") setLeaderboard(msg.entries || [])
+      } catch {}
+    }
     wsRef.current = ws
     return () => ws.close()
   }, [roomId])
@@ -36,7 +43,7 @@ export default function AdminControl() {
         <button onClick={() => send('finish')}>Finish</button>
         <button onClick={adjust}>Adjust Score</button>
       </div>
-      <pre style={{ whiteSpace: 'pre-wrap', marginTop: 16 }}>{log.join('\n')}</pre>
+      <div style={{display:'flex', gap: 24, marginTop: 16}}><div style={{flex:1}}><h3>Log</h3><pre style={{ whiteSpace: 'pre-wrap'}}>{log.join('\n')}</pre></div><div><h3>Leaderboard</h3><ol>{leaderboard.map(([n,s]) => (<li key={n}>{n}: {s}</li>))}</ol></div></div>
     </div>
   )
 }

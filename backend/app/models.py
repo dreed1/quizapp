@@ -37,6 +37,7 @@ class Question(Base):
     type: Mapped[QuestionType] = mapped_column(Enum(QuestionType), nullable=False)
     options: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON-encoded array
     correctAnswer: Mapped[str] = mapped_column(String, nullable=False)
+    orderIndex: Mapped[int] = mapped_column(Integer, default=0)
 
     quiz: Mapped[Quiz] = relationship("Quiz", back_populates="questions")
 
