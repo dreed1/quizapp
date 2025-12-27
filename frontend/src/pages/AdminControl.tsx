@@ -9,6 +9,8 @@ export default function AdminControl() {
   const [leaderboard, setLeaderboard] = useState<[string, number][]>([])
   const [responses, setResponses] = useState<{name:string, questionId:string, submittedAnswer:string, isCorrect:boolean, scoreAwarded:number}[]>([])
   const [countdown, setCountdown] = useState<number>(5)
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(false)
+  const [lastStats, setLastStats] = useState<any>(null)
 
   useEffect(() => {
     if (!roomId) return
@@ -18,6 +20,8 @@ export default function AdminControl() {
       try {
         const msg = JSON.parse(ev.data)
         if (msg.type === "leaderboard:update") setLeaderboard(msg.entries || [])
+        if (msg.type === "admin:auto_advance") setAutoAdvance(!!msg.enabled)
+        if (msg.type === "question:reveal") setLastStats(msg)
       } catch {}
     }
     wsRef.current = ws
@@ -40,6 +44,7 @@ export default function AdminControl() {
         <button onClick={() => send('start')}>Start</button>
         <input style={{width:80}} type="number" value={countdown} onChange={e=>setCountdown(parseInt(e.target.value||'0',10))} />
         <button onClick={() => wsRef.current?.send(JSON.stringify({ type: 'admin:countdown', seconds: countdown }))}>Countdown</button>
+        <label style={{display:'inline-flex',alignItems:'center',gap:6}}><input type='checkbox' checked={autoAdvance} onChange={(e)=>{ setAutoAdvance(e.target.checked); wsRef.current?.send(JSON.stringify({ type: 'admin:auto_advance', enabled: e.target.checked }))}}/> Auto-advance</label>
         <button onClick={() => send('pause')}>Pause</button>
         <button onClick={() => send('resume')}>Resume</button>
         <button onClick={() => send('prev')}>Prev</button>

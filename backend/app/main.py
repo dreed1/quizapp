@@ -77,6 +77,10 @@ async def websocket_endpoint(websocket: WebSocket, roomId: str):
                 delta = int(data.get('delta') or 0)
                 await adjust_score(roomId, target, delta)
                 continue
+            if data.get('type') == 'admin:auto_advance' and manager.is_admin(roomId, name):
+                enabled = bool(data.get('enabled'))
+                await set_auto_advance(roomId, enabled)
+                continue
             if data.get('type') == 'answer:submit':
                 await handle_answer(roomId, name, data)
                 continue
@@ -142,14 +146,6 @@ async def adjust_score(room_id: str, target_name: str | None, delta: int):
         p.totalScore = int((p.totalScore or 0) + delta)
         db.commit()
         await broadcast_leaderboard(room_id)
-        await manager.broadcast(room_id, {
-            'type': 'answer:received',
-            'name': name,
-            'questionId': question_id,
-            'submittedAnswer': str(submitted),
-            'isCorrect': bool(is_correct),
-            'scoreAwarded': int(score)
-        })
     finally:
         db.close()
 
@@ -193,14 +189,6 @@ async def handle_answer(room_id: str, name: str, data: dict):
             p.lastAnswerTime = _dt.utcnow()
         db.commit()
         await broadcast_leaderboard(room_id)
-        await manager.broadcast(room_id, {
-            'type': 'answer:received',
-            'name': name,
-            'questionId': question_id,
-            'submittedAnswer': str(submitted),
-            'isCorrect': bool(is_correct),
-            'scoreAwarded': int(score)
-        })
     finally:
         db.close()
 
@@ -272,6 +260,7 @@ async def create_performance_records(room_id: str):
         db.close()
 
 
+
 async def schedule_reveal(room_id: str, quiz: Quiz):
     room = manager.get_room(room_id)
     if not room:
@@ -285,12 +274,10 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
     db: Session = SessionLocal()
     try:
         idx = quiz.currentQuestionIndex
-        qs = db.query(Question).filter(Question.quizId == quiz.quizId).all()
+        qs = db.query(Question).filter(Question.quizId == quiz.quizId).order_by(Question.orderIndex.asc()).all()
         q = None
-        if qs:
-            qs.sort(key=lambda x: getattr(x, 'orderIndex', 0))
-            if 0 <= idx < len(qs):
-                q = qs[idx]
+        if qs and 0 <= idx < len(qs):
+            q = qs[idx]
         if not q:
             return
         delay = max(0, int((quiz.questionTimeLimitMillis or 0) / 1000))
@@ -298,20 +285,39 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
             try:
                 await asyncio.sleep(delay)
                 room.state['accepting'] = False
-                # compute stats from DB for this question
+                # compute stats and distribution from DB for this question
                 from .models import Answer as Ans
+                from sqlalchemy import func
                 _db = SessionLocal()
                 try:
-                    total = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f'{room_id}:%')).count()
-                    correct = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f'{room_id}:%'), Ans.isCorrect == True).count()
+                    total = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f"{room_id}:%")).count()
+                    correct = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f"{room_id}:%"), Ans.isCorrect == True).count()
+                    rows = _db.query(Ans.submittedAnswer, func.count(Ans.answerId)).filter(Ans.questionId == q.questionId, Ans.participantId.like(f"{room_id}:%")).group_by(Ans.submittedAnswer).all()
+                    distribution = {str(k): int(v) for (k, v) in rows}
                 finally:
                     _db.close()
                 await manager.broadcast(room_id, {
                     'type': 'question:reveal',
                     'questionId': q.questionId,
                     'correctAnswer': q.correctAnswer,
-                    'stats': { 'totalAnswers': int(total), 'correctCount': int(correct) }
+                    'stats': { 'totalAnswers': int(total), 'correctCount': int(correct) },
+                    'distribution': distribution,
                 })
+                # auto-advance after short delay if enabled
+                if room.state.get('auto_advance'):
+                    try:
+                        adv = room.state.get('advance_task')
+                        if adv:
+                            adv.cancel()
+                    except Exception:
+                        pass
+                    async def _advance():
+                        try:
+                            await asyncio.sleep(2)
+                            await handle_admin_action(room_id, 'next')
+                        except asyncio.CancelledError:
+                            return
+                    room.state['advance_task'] = asyncio.create_task(_advance())
             except asyncio.CancelledError:
                 return
         room.state['accepting'] = True
@@ -340,3 +346,11 @@ async def broadcast_countdown(room_id: str, secs: int):
         except _a.CancelledError:
             return
     room.state['countdown_task'] = _a.create_task(_go())
+
+
+async def set_auto_advance(room_id: str, enabled: bool):
+    room = manager.get_room(room_id)
+    if not room:
+        return
+    room.state['auto_advance'] = bool(enabled)
+    await manager.broadcast(room_id, {'type': 'admin:auto_advance', 'enabled': bool(enabled)})

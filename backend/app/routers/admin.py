@@ -71,3 +71,23 @@ def get_room_info(roomId: str):
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
     return {"roomId": roomId, "quizId": room.quiz_id, "participants": list(room.connections.keys())}
+
+
+@router.post("/close/{roomId}")
+def close_room(roomId: str):
+    room = manager.get_room(roomId)
+    if not room:
+        return { 'ok': True }
+    # cancel tasks
+    for key in ['reveal_task','countdown_task','advance_task']:
+        t = room.state.get(key)
+        if t:
+            try:
+                t.cancel()
+            except Exception:
+                pass
+    import asyncio
+    asyncio.create_task(manager.broadcast(roomId, { 'type': 'room:closed' }))
+    # remove room
+    manager.rooms.pop(roomId, None)
+    return { 'ok': True }

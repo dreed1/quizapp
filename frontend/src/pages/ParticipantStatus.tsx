@@ -27,7 +27,7 @@ export default function ParticipantStatus(){
         setLeaderboard(msg.entries || [])
       }
       if (msg.type === 'question:reveal') {
-        setLastReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer, ...(msg.stats? {stats: msg.stats}: {}) })
+        setLastReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer, ...(msg.stats? {stats: msg.stats}: {}), ...(msg.distribution? {distribution: msg.distribution}: {}) })
         try { if (roomId) sessionStorage.setItem(`lastReveal:${roomId}`, JSON.stringify({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })) } catch {}
       }
     }
