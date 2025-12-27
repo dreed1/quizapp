@@ -27,7 +27,7 @@ export default function ParticipantStatus(){
         setLeaderboard(msg.entries || [])
       }
       if (msg.type === 'question:reveal') {
-        setLastReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })
+        setLastReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer, ...(msg.stats? {stats: msg.stats}: {}) })
         try { if (roomId) sessionStorage.setItem(`lastReveal:${roomId}`, JSON.stringify({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })) } catch {}
       }
     }
@@ -60,6 +60,7 @@ export default function ParticipantStatus(){
         <div style={{ padding: 12, border: '1px solid #ccc', marginBottom: 12 }}>
           <div><strong>Previous Question:</strong> {lastReveal.description || lastReveal.questionId}</div>
           <div><strong>Correct Answer:</strong> {lastReveal.correctAnswer}</div>
+          { (lastReveal as any).stats && <div><strong>Answered Correctly:</strong> {(lastReveal as any).stats.correctCount} / {(lastReveal as any).stats.totalAnswers}</div> }
         </div>
       )}
       <Leaderboard entries={leaderboard} />

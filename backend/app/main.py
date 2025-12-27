@@ -142,6 +142,14 @@ async def adjust_score(room_id: str, target_name: str | None, delta: int):
         p.totalScore = int((p.totalScore or 0) + delta)
         db.commit()
         await broadcast_leaderboard(room_id)
+        await manager.broadcast(room_id, {
+            'type': 'answer:received',
+            'name': name,
+            'questionId': question_id,
+            'submittedAnswer': str(submitted),
+            'isCorrect': bool(is_correct),
+            'scoreAwarded': int(score)
+        })
     finally:
         db.close()
 
@@ -185,6 +193,14 @@ async def handle_answer(room_id: str, name: str, data: dict):
             p.lastAnswerTime = _dt.utcnow()
         db.commit()
         await broadcast_leaderboard(room_id)
+        await manager.broadcast(room_id, {
+            'type': 'answer:received',
+            'name': name,
+            'questionId': question_id,
+            'submittedAnswer': str(submitted),
+            'isCorrect': bool(is_correct),
+            'scoreAwarded': int(score)
+        })
     finally:
         db.close()
 
@@ -282,10 +298,19 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
             try:
                 await asyncio.sleep(delay)
                 room.state['accepting'] = False
+                # compute stats from DB for this question
+                from .models import Answer as Ans
+                _db = SessionLocal()
+                try:
+                    total = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f'{room_id}:%')).count()
+                    correct = _db.query(Ans).filter(Ans.questionId == q.questionId, Ans.participantId.like(f'{room_id}:%'), Ans.isCorrect == True).count()
+                finally:
+                    _db.close()
                 await manager.broadcast(room_id, {
                     'type': 'question:reveal',
                     'questionId': q.questionId,
                     'correctAnswer': q.correctAnswer,
+                    'stats': { 'totalAnswers': int(total), 'correctCount': int(correct) }
                 })
             except asyncio.CancelledError:
                 return

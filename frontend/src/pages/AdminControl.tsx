@@ -7,6 +7,8 @@ export default function AdminControl() {
   const wsRef = useRef<WebSocket | null>(null)
   const [log, setLog] = useState<string[]>([])
   const [leaderboard, setLeaderboard] = useState<[string, number][]>([])
+  const [responses, setResponses] = useState<{name:string, questionId:string, submittedAnswer:string, isCorrect:boolean, scoreAwarded:number}[]>([])
+  const [countdown, setCountdown] = useState<number>(5)
 
   useEffect(() => {
     if (!roomId) return
@@ -34,8 +36,10 @@ export default function AdminControl() {
   return (
     <div style={{ padding: 24 }}>
       <h2>Admin Control</h2>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button onClick={() => send('start')}>Start</button>
+        <input style={{width:80}} type="number" value={countdown} onChange={e=>setCountdown(parseInt(e.target.value||'0',10))} />
+        <button onClick={() => wsRef.current?.send(JSON.stringify({ type: 'admin:countdown', seconds: countdown }))}>Countdown</button>
         <button onClick={() => send('pause')}>Pause</button>
         <button onClick={() => send('resume')}>Resume</button>
         <button onClick={() => send('prev')}>Prev</button>
