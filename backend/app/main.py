@@ -10,6 +10,7 @@ from .models import Quiz, Question, Participant, Answer, QuizStatus
 from sqlalchemy.orm import Session
 from datetime import datetime
 import os
+import asyncio
 
 app = FastAPI(title="Realtime Quiz API")
 
@@ -104,6 +105,8 @@ async def handle_admin_action(room_id: str, action: str | None):
             quiz.status = QuizStatus.FINISHED
             quiz.endTime = datetime.utcnow()
         db.commit()
+        if action in ('start','resume','next'):
+            await schedule_reveal(room_id, quiz)
         if action == 'finish':
             await create_performance_records(room_id)
         await manager.broadcast(room_id, {
@@ -242,5 +245,42 @@ async def create_performance_records(room_id: str):
                 if not db.get(QuestionPerformanceRecord, qpr.qprId):
                     db.add(qpr)
         db.commit()
+    finally:
+        db.close()
+
+
+async def schedule_reveal(room_id: str, quiz: Quiz):
+    room = manager.get_room(room_id)
+    if not room:
+        return
+    task = room.state.get('reveal_task')
+    if task:
+        try:
+            task.cancel()
+        except Exception:
+            pass
+    db: Session = SessionLocal()
+    try:
+        idx = quiz.currentQuestionIndex
+        qs = db.query(Question).filter(Question.quizId == quiz.quizId).all()
+        q = None
+        if qs:
+            qs.sort(key=lambda x: x.questionId)
+            if 0 <= idx < len(qs):
+                q = qs[idx]
+        if not q:
+            return
+        delay = max(0, int((quiz.questionTimeLimitMillis or 0) / 1000))
+        async def _reveal():
+            try:
+                await asyncio.sleep(delay)
+                await manager.broadcast(room_id, {
+                    'type': 'question:reveal',
+                    'questionId': q.questionId,
+                    'correctAnswer': q.correctAnswer,
+                })
+            except asyncio.CancelledError:
+                return
+        room.state['reveal_task'] = asyncio.create_task(_reveal())
     finally:
         db.close()

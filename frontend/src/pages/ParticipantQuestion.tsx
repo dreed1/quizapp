@@ -12,6 +12,7 @@ export default function ParticipantQuestion(){
   const [question, setQuestion] = useState<{ description: string, options?: string[] } | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const navigate = useNavigate()
+  const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
 
   useEffect(() => {
     const start = Date.now()
@@ -38,6 +39,9 @@ export default function ParticipantQuestion(){
       if (msg.type === 'admin:action' && (msg.action === 'next' || msg.action === 'finish')) {
         navigate(`/status/${roomId}?name=${encodeURIComponent(name)}`)
       }
+      if (msg.type === 'question:reveal') {
+        setReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })
+      }
     }
     wsRef.current = ws
     return () => ws.close()
@@ -52,7 +56,7 @@ export default function ParticipantQuestion(){
             setSelected(opt)
             const elapsed = 20000 - Math.max(0, Math.floor(timeLeft))
             wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
-          }} timeLeftMs={timeLeft} />
+          }} timeLeftMs={timeLeft} revealCorrect={!!reveal} correctAnswer={reveal?.correctAnswer} />
       )}
     </div>
   )
