@@ -57,7 +57,7 @@ export default function ParticipantLobby() {
       <p>Room: {roomId}</p>
       <h3>{quizTitle}</h3>
       <p>{quizDesc}</p>
-      {deadline && <p>Quiz starts in: {Math.max(0, Math.ceil(remaining))}s</p>}
+      {deadline && (<div style={{marginTop:16, padding: 12, border:'2px solid #333', textAlign:'center'}}><div style={{fontSize: 18, fontWeight: 600}}>Quiz starts in</div><div style={{fontSize: 48, fontWeight: 800, lineHeight: 1}}>{Math.max(0, Math.ceil(remaining))}s</div></div>)}
       <h3>Participants</h3>
       <ul>{participants.map(p => <li key={p}>{p}</li>)}</ul>
     </div>

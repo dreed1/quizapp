@@ -78,7 +78,7 @@ class QuizManager:
         if not room:
             return
         dead: List[str] = []
-        for name, conn in room.connections.items():
+        for name, conn in list(room.connections.items()):
             try:
                 await conn.ws.send_json(message)
             except Exception:
