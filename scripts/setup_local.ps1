@@ -72,7 +72,7 @@ if (Get-Command psql -ErrorAction SilentlyContinue) {
   Write-Host '[db] psql not found; skipping DB/user creation.'
 }
 
-# Migrations
+# Run Alembic migrations
 try { alembic -c alembic.ini upgrade head } catch { pip install alembic; alembic -c alembic.ini upgrade head }
 Deactivate
 Pop-Location

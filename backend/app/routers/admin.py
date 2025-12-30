@@ -11,9 +11,6 @@ from uuid import uuid4
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
-@router.on_event("startup")
-def create_tables():
-    Base.metadata.create_all(bind=engine)
 
 @router.get("/quizzes", response_model=List[str])
 def list_quiz_files():

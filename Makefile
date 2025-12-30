@@ -35,7 +35,7 @@ start:
 
 backend:
 	cd $(BACKEND_DIR) && source .venv/bin/activate && \
-		uviCOrn app.main:app --reload --port $(BACKEND_PORT)
+		uvicorn app.main:app --reload --port $(BACKEND_PORT)
 
 frontend:
 	cd $(FRONTEND_DIR) && npm run dev -- --port $(FRONTEND_PORT)

@@ -14,7 +14,6 @@ export default function ParticipantQuestion(){
   const wsRef = useRef<WebSocket | null>(null)
   const navigate = useNavigate()
   const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
-  const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
 
   useEffect(() => {
     const start = Date.now()

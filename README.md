@@ -32,6 +32,47 @@ Reserved admin username: `admin` (configurable via env).
 - Node.js 20+ and npm
 - Postgres 16+ installed locally
 
+
+## Quick Start (Bash Script)
+
+- One-shot local setup (creates venv, installs deps, ensures DB, runs Alembic, installs frontend):
+
+```bash
+make setup
+# or directly
+./scripts/setup_local.sh
+```
+
+- Start both servers after setup:
+
+```bash
+./scripts/setup_local.sh --start
+# or
+make start
+```
+
+- Apply migrations later:
+
+```bash
+make migrate
+```
+
+## No Docker
+
+- docker-compose is removed; this repo runs locally without containers.
+- Use the scripts/Makefile above for repeatable setup and runs.
+
+## Troubleshooting: Postgres Role/DB
+
+- If setup fails with `role "quiz" does not exist`, create it manually:
+
+```bash
+psql -U postgres -h localhost -p 5432 -c "CREATE ROLE quiz WITH LOGIN PASSWORD 'quiz';"
+psql -U postgres -h localhost -p 5432 -c "CREATE DATABASE quiz OWNER quiz;"
+```
+
+Then re-run `make setup`.
+
 ## Postgres Setup
 
 1) Start Postgres locally (via Homebrew, services, etc.).

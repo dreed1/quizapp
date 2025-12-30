@@ -23,9 +23,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("startup")
-def _create_tables():
-    Base.metadata.create_all(bind=engine)
 
 app.include_router(admin_router.router)
 app.include_router(participant_router.router)
@@ -332,6 +329,9 @@ async def broadcast_countdown(room_id: str, secs: int):
     import time as _t
     until = _t.time() + max(0, int(secs))
     await manager.broadcast(room_id, {'type': 'lobby:countdown', 'until': until, 'seconds': int(secs)})
+    room = manager.get_room(room_id)
+    if not room:
+        return
     task = room.state.get('countdown_task')
     if task:
         try:

@@ -77,11 +77,13 @@ class QuizManager:
         conn = room.connections.get(name)
         if conn:
             await conn.ws.send_json(message)
-
-manager = QuizManager()
-
     def is_admin(self, room_id: str, name: str) -> bool:
         room = self.rooms.get(room_id)
-        if not room: return False
+        if not room:
+            return False
         conn = room.connections.get(name)
         return bool(conn and conn.is_admin)
+
+
+
+manager = QuizManager()

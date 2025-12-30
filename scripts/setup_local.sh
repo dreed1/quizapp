@@ -81,18 +81,15 @@ else
   echo "[db] psql not found; skipping DB/user creation. Ensure ${DB_NAME} exists and ${DB_USER} can connect."
 fi
 
-# 3) Migrations
-if command -v alembic >/dev/null 2>&1; then
-  echo "[alembic] Upgrading to head"
-  alembic -c alembic.ini upgrade head || true
-else
-  echo "[alembic] Installing Alembic"
-  pip install alembic
-  alembic -c alembic.ini upgrade head || true
+
+# 3) Database migrations (Alembic)
+echo "[alembic] Upgrading to head"
+if ! command -v alembic >/dev/null 2>&1; then
+  pip install alembic >/dev/null
 fi
+alembic -c alembic.ini upgrade head
 
 deactivate
-
 # 4) Frontend deps
 cd "$FRONTEND_DIR"
 npm install
