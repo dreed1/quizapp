@@ -52,14 +52,53 @@ export default function ParticipantLobby() {
   }, [deadline])
 
   return (
-    <div style={{ padding: 24 }}>
-      <h2>Lobby</h2>
-      <p>Room: {roomId}</p>
-      <h3>{quizTitle}</h3>
-      <p>{quizDesc}</p>
-      {deadline && (<div style={{marginTop:16, padding: 12, border:'2px solid #333', textAlign:'center'}}><div style={{fontSize: 18, fontWeight: 600}}>Quiz starts in</div><div style={{fontSize: 48, fontWeight: 800, lineHeight: 1}}>{Math.max(0, Math.ceil(remaining))}s</div></div>)}
-      <h3>Participants</h3>
-      <ul>{participants.map(p => <li key={p}>{p}</li>)}</ul>
+    <div className="container" style={{ paddingTop: '3rem', minHeight: '100vh' }}>
+      <div className="card animate-fade-in">
+        <div className="card-header">
+          <div className="flex justify-between items-center" style={{ flexWrap: 'wrap', gap: 'var(--space-4)' }}>
+            <div>
+              <h2>{quizTitle || 'Quiz Lobby'}</h2>
+              {quizDesc && <p style={{ marginBottom: 0 }}>{quizDesc}</p>}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="badge badge-primary">Room: {roomId}</span>
+              <span className="badge">{participants.length} {participants.length === 1 ? 'Player' : 'Players'}</span>
+            </div>
+          </div>
+        </div>
+
+        {deadline && (
+          <div className="countdown-timer mb-6">
+            <div className="countdown-label">Quiz starts in</div>
+            <div className="countdown-value">{Math.max(0, Math.ceil(remaining))}s</div>
+          </div>
+        )}
+
+        <div>
+          <h3>Participants</h3>
+          {participants.length === 0 ? (
+            <div className="alert" style={{ backgroundColor: 'var(--color-neutral-100)', borderColor: 'var(--color-neutral-300)' }}>
+              <p style={{ marginBottom: 0, color: 'var(--color-text-secondary)' }}>Waiting for players to join...</p>
+            </div>
+          ) : (
+            <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 'var(--space-2)', paddingLeft: 0, listStyle: 'none' }}>
+              {participants.map(p => (
+                <li key={p} className="card" style={{ padding: 'var(--space-3)', marginBottom: 0 }}>
+                  <span style={{ fontWeight: 'var(--font-medium)' }}>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {!deadline && (
+          <div className="alert" style={{ backgroundColor: 'var(--color-primary-50)', borderColor: 'var(--color-primary-200)', marginTop: 'var(--space-6)' }}>
+            <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
+              Waiting for the host to start the quiz...
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

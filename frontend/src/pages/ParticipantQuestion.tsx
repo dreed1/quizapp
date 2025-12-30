@@ -61,28 +61,57 @@ export default function ParticipantQuestion(){
   }, [roomId, name])
 
   return (
-    <div style={{ padding: 24, display: 'flex', gap: 24 }}>
-      <div style={{flex:1}}>
-        <h2>Question</h2>
-        {question && (
-          <QuestionCard prompt={question.description} options={question.options || undefined} selected={selected} onSelect={(opt) => {
-            if (selected) return
-            setSelected(opt)
-            const elapsed = limit - Math.max(0, Math.floor(timeLeft))
-            wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
-          }} timeLeftMs={timeLeft} revealCorrect={!!reveal} correctAnswer={reveal?.correctAnswer} />
-        )}
-        {reveal && (
-          <div style={{marginTop:12}}>
-            {lastAck ? (<div><strong>{lastAck.isCorrect? 'Correct!':'Incorrect.'}</strong> {lastAck.isCorrect? `+${lastAck.score} points` : ''}</div>) : (
-              <div><strong>Correct answer:</strong> {reveal.correctAnswer}{selected? (selected===reveal.correctAnswer? ' — You were correct!':' — You were not correct.') : ''}</div>
-            )}
-          </div>
-        )}
-      </div>
-      <div style={{width: 280}}>
-        <h3>Leaderboard</h3>
-        <Leaderboard entries={leaderboard} />
+    <div className="container" style={{ paddingTop: '2rem', paddingBottom: '2rem', minHeight: '100vh' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 'var(--space-6)' }}>
+        <div>
+          {question && (
+            <QuestionCard
+              prompt={question.description}
+              options={question.options || undefined}
+              selected={selected}
+              onSelect={(opt) => {
+                if (selected) return
+                setSelected(opt)
+                const elapsed = limit - Math.max(0, Math.floor(timeLeft))
+                wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
+              }}
+              timeLeftMs={timeLeft}
+              revealCorrect={!!reveal}
+              correctAnswer={reveal?.correctAnswer}
+            />
+          )}
+          {reveal && (
+            <div className="card animate-fade-in" style={{ marginTop: 'var(--space-4)', padding: 'var(--space-4)' }}>
+              {lastAck ? (
+                <div className={`alert ${lastAck.isCorrect ? 'alert-success' : 'alert-error'}`}>
+                  <div style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--font-bold)', marginBottom: 'var(--space-1)' }}>
+                    {lastAck.isCorrect ? '🎉 Correct!' : '❌ Incorrect'}
+                  </div>
+                  {lastAck.isCorrect && (
+                    <div style={{ fontSize: 'var(--text-base)' }}>
+                      You earned <strong>+{lastAck.score} points</strong>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="alert" style={{ backgroundColor: 'var(--color-neutral-100)', borderColor: 'var(--color-neutral-300)' }}>
+                  <div style={{ fontWeight: 'var(--font-semibold)', marginBottom: 'var(--space-1)' }}>
+                    Correct answer: <span style={{ color: 'var(--color-success-600)' }}>{reveal.correctAnswer}</span>
+                  </div>
+                  {selected && (
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }}>
+                      {selected === reveal.correctAnswer ? '✓ You were correct!' : '✗ You were not correct.'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <Leaderboard entries={leaderboard} />
+        </div>
       </div>
     </div>
   )

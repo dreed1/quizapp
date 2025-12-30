@@ -36,16 +36,56 @@ export default function AdminLobby() {
   }, [deadline])
 
   return (
-    <div style={{ padding: 24 }}>
-      <h2>Admin Lobby</h2>
-      <p>Room: {roomId}</p>
-      <h3>Players</h3>
-      <ul>{participants.map(p => <li key={p}>{p}</li>)}</ul>
-      <div style={{marginTop: 12, display:'flex', alignItems:'center', gap:12}}>
-        <label style={{display:'inline-flex', alignItems:'center', gap:6}}><input type='checkbox' checked={autoAdvance} onChange={(e)=> setAutoAdvance(e.target.checked)} /> Auto-advance</label>
-        <button onClick={() => { wsRef.current?.send(JSON.stringify({ type: 'admin:auto_advance', enabled: autoAdvance })); wsRef.current?.send(JSON.stringify({ type: 'admin:countdown', seconds: 5 })); }}>Start Quiz</button>
+    <div className="container" style={{ paddingTop: '3rem', minHeight: '100vh' }}>
+      <div className="card animate-fade-in">
+        <div className="card-header">
+          <h2>Admin Lobby</h2>
+          <div className="flex items-center gap-2">
+            <span className="badge badge-primary">Room: {roomId}</span>
+            <span className="badge">{participants.length} {participants.length === 1 ? 'Player' : 'Players'}</span>
+          </div>
+        </div>
+
+        <div className="mb-6">
+          <h3>Participants</h3>
+          {participants.length === 0 ? (
+            <div className="alert" style={{ backgroundColor: 'var(--color-neutral-100)', borderColor: 'var(--color-neutral-300)' }}>
+              <p style={{ marginBottom: 0, color: 'var(--color-text-secondary)' }}>Waiting for players to join...</p>
+            </div>
+          ) : (
+            <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 'var(--space-2)', paddingLeft: 0, listStyle: 'none' }}>
+              {participants.map(p => (
+                <li key={p} className="card" style={{ padding: 'var(--space-3)', marginBottom: 0 }}>
+                  <span style={{ fontWeight: 'var(--font-medium)' }}>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4 mt-6" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)', borderRadius: 'var(--radius-lg)' }}>
+          <label>
+            <input type='checkbox' checked={autoAdvance} onChange={(e)=> setAutoAdvance(e.target.checked)} />
+            Auto-advance questions
+          </label>
+          <button
+            className="btn-lg btn-success"
+            onClick={() => {
+              wsRef.current?.send(JSON.stringify({ type: 'admin:auto_advance', enabled: autoAdvance }));
+              wsRef.current?.send(JSON.stringify({ type: 'admin:countdown', seconds: 5 }));
+            }}
+          >
+            Start Quiz
+          </button>
+        </div>
+
+        {deadline && (
+          <div className="countdown-timer mt-6">
+            <div className="countdown-label">Quiz starts in</div>
+            <div className="countdown-value">{Math.max(0, Math.ceil(remaining))}s</div>
+          </div>
+        )}
       </div>
-      {deadline && (<div style={{marginTop:16, padding: 12, border:'2px solid #333', textAlign:'center'}}><div style={{fontSize: 18, fontWeight: 600}}>Quiz starts in</div><div style={{fontSize: 48, fontWeight: 800, lineHeight: 1}}>{Math.max(0, Math.ceil(remaining))}s</div></div>)}
     </div>
   )
 }

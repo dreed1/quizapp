@@ -54,16 +54,56 @@ export default function ParticipantStatus(){
   }, [roomId])
 
   return (
-    <div style={{ padding: 24 }}>
-      <h2>Status</h2>
-      {lastReveal && (
-        <div style={{ padding: 12, border: '1px solid #ccc', marginBottom: 12 }}>
-          <div><strong>Previous Question:</strong> {lastReveal.description || lastReveal.questionId}</div>
-          <div><strong>Correct Answer:</strong> {lastReveal.correctAnswer}</div>
-          { (lastReveal as any).stats && <div><strong>Answered Correctly:</strong> {(lastReveal as any).stats.correctCount} / {(lastReveal as any).stats.totalAnswers}</div> }
+    <div className="container" style={{ paddingTop: '2rem', paddingBottom: '2rem', minHeight: '100vh' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 'var(--space-6)' }}>
+        <div>
+          <div className="card animate-fade-in">
+            <div className="card-header">
+              <h2>Waiting for Next Question</h2>
+              <p style={{ marginBottom: 0 }}>The host will advance to the next question shortly</p>
+            </div>
+
+            {lastReveal && (
+              <div className="card" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)' }}>
+                <h3 style={{ fontSize: 'var(--text-lg)', marginBottom: 'var(--space-3)' }}>Previous Question</h3>
+                <div style={{ marginBottom: 'var(--space-3)' }}>
+                  <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-1)' }}>
+                    Question
+                  </div>
+                  <div style={{ fontSize: 'var(--text-base)', color: 'var(--color-text-primary)' }}>
+                    {lastReveal.description || lastReveal.questionId}
+                  </div>
+                </div>
+                <div style={{ marginBottom: (lastReveal as any).stats ? 'var(--space-3)' : 0 }}>
+                  <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-1)' }}>
+                    Correct Answer
+                  </div>
+                  <div style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--font-bold)', color: 'var(--color-success-600)' }}>
+                    {lastReveal.correctAnswer}
+                  </div>
+                </div>
+                {(lastReveal as any).stats && (
+                  <div className="alert alert-success">
+                    <div style={{ fontSize: 'var(--text-sm)' }}>
+                      <strong>{(lastReveal as any).stats.correctCount}</strong> out of <strong>{(lastReveal as any).stats.totalAnswers}</strong> players answered correctly
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="alert" style={{ backgroundColor: 'var(--color-primary-50)', borderColor: 'var(--color-primary-200)', marginTop: 'var(--space-4)' }}>
+              <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
+                ⏳ Waiting for the next question...
+              </p>
+            </div>
+          </div>
         </div>
-      )}
-      <Leaderboard entries={leaderboard} />
+
+        <div>
+          <Leaderboard entries={leaderboard} />
+        </div>
+      </div>
     </div>
   )
 }

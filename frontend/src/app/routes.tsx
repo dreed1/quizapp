@@ -1,6 +1,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import '../styles/global.css'
 import AdminCreation from '../pages/AdminCreation'
 import AdminLobby from '../pages/AdminLobby'
 import AdminControl from '../pages/AdminControl'
