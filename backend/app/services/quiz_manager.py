@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
 from fastapi import WebSocket
 from uuid import uuid4
+import random
 from time import time
 import json
 
@@ -25,8 +26,23 @@ class QuizManager:
     def __init__(self):
         self.rooms: Dict[str, Room] = {}
 
+    def _human_room_id(self) -> str:
+        adjectives = [
+            "brave","calm","clever","bright","eager","fancy","gentle","happy","jolly","kind",
+            "lively","merry","nice","proud","quick","silly","witty","zesty","friendly","bold"
+        ]
+        nouns = [
+            "koala","panda","otter","puppy","kitten","bunny","fox","turtle","parrot","whale",
+            "peach","mango","berry","cherry","lemon","kiwi","plum","grape","papaya","guava"
+        ]
+        for _ in range(100):
+            slug = f"{random.choice(adjectives)}-{random.choice(nouns)}"
+            if slug not in self.rooms:
+                return slug
+        return f"room-{uuid4().hex[:6]}"
+
     def create_room(self, quiz_id: str, admin_name: str) -> str:
-        room_id = str(uuid4())
+        room_id = self._human_room_id()
         self.rooms[room_id] = Room(quiz_id=quiz_id, admin_name=admin_name)
         return room_id
 
