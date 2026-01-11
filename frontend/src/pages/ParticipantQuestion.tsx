@@ -17,6 +17,7 @@ export default function ParticipantQuestion(){
   const [lastAck, setLastAck] = useState<{isCorrect:boolean, score:number} | null>(null)
   const navigate = useNavigate()
   const [reveal, setReveal] = useState<{questionId: string, correctAnswer: string} | null>(null)
+  const [answerCount, setAnswerCount] = useState<{answeredCount: number, totalParticipants: number} | null>(null)
 
   useEffect(() => {
     const start = Date.now()
@@ -47,6 +48,7 @@ export default function ParticipantQuestion(){
       const msg = JSON.parse(ev.data)
       if (msg.type === 'leaderboard:update') setLeaderboard(msg.entries || [])
       if (msg.type === 'answer:received' && msg.name === name) setLastAck({ isCorrect: !!msg.isCorrect, score: (msg.scoreAwarded||0) })
+      if (msg.type === 'answer:count') setAnswerCount({ answeredCount: msg.answeredCount, totalParticipants: msg.totalParticipants })
       if (msg.type === 'question:reveal') {
         setReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })
         try {
@@ -73,6 +75,10 @@ export default function ParticipantQuestion(){
                 if (selected) return
                 setSelected(opt)
                 const elapsed = limit - Math.max(0, Math.floor(timeLeft))
+                // Store the participant's answer in sessionStorage
+                try {
+                  if (roomId) sessionStorage.setItem(`lastAnswer:${roomId}`, JSON.stringify({ questionId: (question as any).questionId, submittedAnswer: opt }))
+                } catch {}
                 wsRef.current?.send(JSON.stringify({ type: 'answer:submit', questionId: (question as any).questionId, submittedAnswer: opt, elapsedMillis: elapsed }))
               }}
               timeLeftMs={timeLeft}
@@ -80,6 +86,29 @@ export default function ParticipantQuestion(){
               correctAnswer={reveal?.correctAnswer}
             />
           )}
+
+          {answerCount && !reveal && (
+            <div className="card animate-fade-in" style={{ marginTop: 'var(--space-4)', padding: 'var(--space-3)', backgroundColor: 'var(--color-neutral-50)', textAlign: 'center' }}>
+              <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text-secondary)' }}>
+                <span style={{
+                  fontSize: 'var(--text-lg)',
+                  fontWeight: 'var(--font-bold)',
+                  color: answerCount.answeredCount === answerCount.totalParticipants ? 'var(--color-success-600)' : 'var(--color-primary-600)'
+                }}>
+                  {answerCount.answeredCount}
+                </span>
+                <span style={{ margin: '0 var(--space-1)' }}>/</span>
+                <span style={{ fontSize: 'var(--text-base)', fontWeight: 'var(--font-semibold)' }}>
+                  {answerCount.totalParticipants}
+                </span>
+                <span style={{ marginLeft: 'var(--space-2)' }}>participants have answered</span>
+                {answerCount.answeredCount === answerCount.totalParticipants && (
+                  <span style={{ marginLeft: 'var(--space-2)' }}>✓</span>
+                )}
+              </div>
+            </div>
+          )}
+
           {reveal && (
             <div className="card animate-fade-in" style={{ marginTop: 'var(--space-4)', padding: 'var(--space-4)' }}>
               {lastAck ? (

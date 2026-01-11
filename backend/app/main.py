@@ -54,6 +54,10 @@ async def websocket_endpoint(websocket: WebSocket, roomId: str):
                 db.commit()
     finally:
         db.close()
+    # Send current leaderboard to newly connected/reconnected participant
+    # This ensures they have the latest scores when navigating between pages
+    if not is_admin:
+        await broadcast_leaderboard(roomId)
     try:
         while True:
             data = await websocket.receive_json()
@@ -101,11 +105,15 @@ async def handle_admin_action(room_id: str, action: str | None):
     try:
         room = manager.get_room(room_id)
         if not room:
+            print(f"[ERROR] handle_admin_action: Room {room_id} not found")
             return
         quiz = db.get(Quiz, room.quiz_id)
         if not quiz:
+            print(f"[ERROR] handle_admin_action: Quiz {room.quiz_id} not found")
             return
-        
+
+        print(f"[INFO] Admin action '{action}' for room {room_id}")
+
         # cancel any pending auto-advance/reveal on manual admin actions
         if action in ('next','prev','pause','finish'):
             t = room.state.get('advance_task')
@@ -143,9 +151,15 @@ async def handle_admin_action(room_id: str, action: str | None):
             quiz.status = QuizStatus.FINISHED
             quiz.endTime = datetime.utcnow()
         db.commit()
+        print(f"[INFO] Quiz status updated: {quiz.status.value}, question index: {quiz.currentQuestionIndex}")
+
+        # Broadcast leaderboard before other messages so participants receive it before navigating
+        if action in ('start', 'next'):
+            await broadcast_leaderboard(room_id)
         # schedule next reveal if continuing
         if action in ('start','resume','next') and quiz.status != QuizStatus.FINISHED:
-            await schedule_reveal(room_id, quiz)
+            await schedule_reveal(room_id, quiz.quizId, quiz.currentQuestionIndex, quiz.questionTimeLimitMillis or 20000)
+            print(f"[INFO] Scheduled reveal for question {quiz.currentQuestionIndex}")
         # finalize if finished (either explicit finish or exhausted questions)
         if action == 'finish' or quiz.status == QuizStatus.FINISHED:
             await create_performance_records(room_id)
@@ -157,6 +171,11 @@ async def handle_admin_action(room_id: str, action: str | None):
                 'currentQuestionIndex': quiz.currentQuestionIndex,
             }
         })
+        print(f"[INFO] Broadcast admin:action '{action}' to room {room_id}")
+    except Exception as e:
+        print(f"[ERROR] handle_admin_action failed: {e}")
+        import traceback
+        traceback.print_exc()
     finally:
         db.close()
 
@@ -240,6 +259,9 @@ async def handle_answer(room_id: str, name: str, data: dict):
         })
         await broadcast_leaderboard(room_id)
 
+        # Broadcast answer count for current question
+        await broadcast_answer_count(room_id, question_id)
+
         # If all non-admin participants have answered this question, trigger early reveal
         room = manager.get_room(room_id)
         if room and room.state.get('accepting'):
@@ -260,12 +282,42 @@ async def broadcast_leaderboard(room_id: str):
         names = list(room.connections.keys())
         entries = []
         for n in names:
+            # Skip admin from leaderboard
+            if n == 'admin':
+                continue
             pid = f"{room_id}:{n}"
             p = db.get(Participant, pid)
             if p:
                 entries.append((n, int(p.totalScore or 0)))
         entries.sort(key=lambda x: x[1], reverse=True)
         await manager.broadcast(room_id, {'type': 'leaderboard:update', 'entries': entries})
+    finally:
+        db.close()
+
+
+async def broadcast_answer_count(room_id: str, question_id: str):
+    db: Session = SessionLocal()
+    try:
+        room = manager.get_room(room_id)
+        if not room:
+            return
+        # Count non-admin participants
+        non_admin_names = [n for n, c in room.connections.items() if not c.is_admin]
+        total_participants = len(non_admin_names)
+
+        # Count how many have answered this question
+        from .models import Answer as Ans
+        answered_count = db.query(Ans).filter(
+            Ans.questionId == question_id,
+            Ans.participantId.in_([f"{room_id}:{n}" for n in non_admin_names])
+        ).count()
+
+        await manager.broadcast(room_id, {
+            'type': 'answer:count',
+            'questionId': question_id,
+            'answeredCount': int(answered_count),
+            'totalParticipants': int(total_participants)
+        })
     finally:
         db.close()
 
@@ -281,24 +333,17 @@ async def create_performance_records(room_id: str):
         from .models import QuizPerformanceRecord, QuestionPerformanceRecord, Answer as Ans
         # For each connection name, persist performance using existing answers
         for name in list(room.connections.keys()):
+            # Skip admin
+            if name == 'admin':
+                continue
+
             pid = f"{room_id}:{name}"
             perf_id = f"perf:{pid}"
             # Sum score and collect answers
             answers = db.query(Ans).filter(Ans.participantId == pid).all()
             total = sum(a.scoreAwarded or 0 for a in answers)
-            qprs = []
-            for a in answers:
-                qpr = QuestionPerformanceRecord(
-                    qprId=f"qpr:{a.answerId}",
-                    performanceId=perf_id,
-                    questionId=a.questionId,
-                    submittedAnswer=a.submittedAnswer,
-                    isCorrect=a.isCorrect,
-                    scoreAwarded=int(a.scoreAwarded or 0),
-                    submissionTime=float(a.submissionTime.timestamp()),
-                )
-                qprs.append(qpr)
-            # Upsert QuizPerformanceRecord
+
+            # Upsert QuizPerformanceRecord first
             existing = db.get(QuizPerformanceRecord, perf_id)
             if not existing:
                 existing = QuizPerformanceRecord(
@@ -310,17 +355,37 @@ async def create_performance_records(room_id: str):
                 db.add(existing)
             else:
                 existing.totalScore = int(total)
-            # Save QPRs
-            for qpr in qprs:
-                if not db.get(QuestionPerformanceRecord, qpr.qprId):
+
+            # Flush to ensure QuizPerformanceRecord exists before creating QPRs
+            db.flush()
+
+            # Now create question performance records
+            for a in answers:
+                qpr_id = f"qpr:{a.answerId}"
+                if not db.get(QuestionPerformanceRecord, qpr_id):
+                    qpr = QuestionPerformanceRecord(
+                        qprId=qpr_id,
+                        performanceId=perf_id,
+                        questionId=a.questionId,
+                        submittedAnswer=a.submittedAnswer,
+                        isCorrect=a.isCorrect,
+                        scoreAwarded=int(a.scoreAwarded or 0),
+                        submissionTime=float(a.submissionTime.timestamp()),
+                    )
                     db.add(qpr)
+
         db.commit()
+    except Exception as e:
+        print(f"[ERROR] create_performance_records failed: {e}")
+        import traceback
+        traceback.print_exc()
+        db.rollback()
     finally:
         db.close()
 
 
 
-async def schedule_reveal(room_id: str, quiz: Quiz):
+async def schedule_reveal(room_id: str, quiz_id: str, question_index: int, time_limit_ms: int):
     room = manager.get_room(room_id)
     if not room:
         return
@@ -332,14 +397,13 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
             pass
     db: Session = SessionLocal()
     try:
-        idx = quiz.currentQuestionIndex
-        qs = db.query(Question).filter(Question.quizId == quiz.quizId).order_by(Question.orderIndex.asc()).all()
+        qs = db.query(Question).filter(Question.quizId == quiz_id).order_by(Question.orderIndex.asc()).all()
         q = None
-        if qs and 0 <= idx < len(qs):
-            q = qs[idx]
+        if qs and 0 <= question_index < len(qs):
+            q = qs[question_index]
         if not q:
             return
-        delay = max(0, int((quiz.questionTimeLimitMillis or 0) / 1000))
+        delay = max(0, int(time_limit_ms / 1000))
         async def _reveal():
             try:
                 await asyncio.sleep(delay)
@@ -348,8 +412,10 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
                 return
         room.state['accepting'] = True
         import time as _t
-        room.state['accept_until'] = _t.time() + max(0, (quiz.questionTimeLimitMillis or 0)/1000.0)
+        room.state['accept_until'] = _t.time() + max(0, time_limit_ms/1000.0)
         room.state['reveal_task'] = asyncio.create_task(_reveal())
+        # Broadcast initial answer count when question starts
+        await broadcast_answer_count(room_id, q.questionId)
     finally:
         db.close()
 
@@ -357,9 +423,11 @@ async def schedule_reveal(room_id: str, quiz: Quiz):
 async def broadcast_countdown(room_id: str, secs: int):
     import time as _t
     until = _t.time() + max(0, int(secs))
+    print(f"[INFO] Starting countdown for room {room_id}: {secs} seconds")
     await manager.broadcast(room_id, {'type': 'lobby:countdown', 'until': until, 'seconds': int(secs)})
     room = manager.get_room(room_id)
     if not room:
+        print(f"[ERROR] broadcast_countdown: Room {room_id} not found")
         return
     task = room.state.get('countdown_task')
     if task:
@@ -371,9 +439,15 @@ async def broadcast_countdown(room_id: str, secs: int):
     async def _go():
         try:
             await _a.sleep(int(secs))
+            print(f"[INFO] Countdown complete for room {room_id}, triggering start")
             await handle_admin_action(room_id, 'start')
         except _a.CancelledError:
+            print(f"[INFO] Countdown cancelled for room {room_id}")
             return
+        except Exception as e:
+            print(f"[ERROR] Countdown task failed: {e}")
+            import traceback
+            traceback.print_exc()
     room.state['countdown_task'] = _a.create_task(_go())
 
 
@@ -394,15 +468,23 @@ async def trigger_reveal_now(room_id: str, question_id: str):
         return
     # stop accepting answers immediately
     room.state['accepting'] = False
-    from .models import Answer as Ans, Question as Q
+    from .models import Answer as Ans, Question as Q, Quiz as QuizModel
     from sqlalchemy import func
     _db = SessionLocal()
+    is_last_question = False
     try:
         q = _db.get(Q, question_id)
         total = _db.query(Ans).filter(Ans.questionId == question_id, Ans.participantId.like(f"{room_id}:%")).count()
         correct = _db.query(Ans).filter(Ans.questionId == question_id, Ans.participantId.like(f"{room_id}:%"), Ans.isCorrect == True).count()
         rows = _db.query(Ans.submittedAnswer, func.count(Ans.answerId)).filter(Ans.questionId == question_id, Ans.participantId.like(f"{room_id}:%")).group_by(Ans.submittedAnswer).all()
         distribution = {str(k): int(v) for (k, v) in rows}
+
+        # Check if this is the last question
+        quiz = _db.get(QuizModel, room.quiz_id)
+        if quiz:
+            total_questions = _db.query(func.count(Q.questionId)).filter(Q.quizId == quiz.quizId).scalar() or 0
+            is_last_question = (quiz.currentQuestionIndex + 1) >= total_questions
+
         await manager.broadcast(room_id, {
             'type': 'question:reveal',
             'questionId': question_id,
@@ -412,8 +494,10 @@ async def trigger_reveal_now(room_id: str, question_id: str):
         })
     finally:
         _db.close()
-    # auto-advance after configured delay if enabled
-    if room.state.get('auto_advance'):
+
+    # If this is the last question, always advance to finish after delay
+    # Otherwise, only auto-advance if enabled
+    if is_last_question or room.state.get('auto_advance'):
         delay = int(room.state.get('auto_advance_delay') or 6)
         try:
             adv = room.state.get('advance_task')
@@ -421,6 +505,17 @@ async def trigger_reveal_now(room_id: str, question_id: str):
                 adv.cancel()
         except Exception:
             pass
+
+        # Broadcast countdown for next question
+        import time as _t
+        until = _t.time() + delay
+        await manager.broadcast(room_id, {
+            'type': 'status:countdown',
+            'until': until,
+            'seconds': delay,
+            'message': 'Quiz complete!' if is_last_question else 'Next question'
+        })
+
         async def _advance():
             try:
                 await asyncio.sleep(max(0, delay))

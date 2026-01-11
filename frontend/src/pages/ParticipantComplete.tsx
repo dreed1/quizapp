@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import Leaderboard from '../components/Leaderboard'
+import { connect } from '../app/ws'
 
 type QPR = {
   qprId: string
@@ -10,12 +12,23 @@ type QPR = {
   submissionTime: number
 }
 
+const getOrdinalSuffix = (num: number) => {
+  const j = num % 10
+  const k = num % 100
+  if (j === 1 && k !== 11) return 'st'
+  if (j === 2 && k !== 12) return 'nd'
+  if (j === 3 && k !== 13) return 'rd'
+  return 'th'
+}
+
 export default function ParticipantComplete(){
   const { roomId } = useParams()
   const [sp] = useSearchParams()
   const name = sp.get('name') || ''
   const [total, setTotal] = useState(0)
   const [qprs, setQprs] = useState<QPR[]>([])
+  const [leaderboard, setLeaderboard] = useState<[string, number][]>([])
+  const wsRef = useRef<WebSocket | null>(null)
 
   useEffect(() => {
     (async () => {
@@ -29,21 +42,50 @@ export default function ParticipantComplete(){
     })()
   }, [roomId, name])
 
+  useEffect(() => {
+    if (!roomId || !name) return
+    const ws = connect(roomId, name)
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data)
+      if (msg.type === 'leaderboard:update') {
+        setLeaderboard(msg.entries || [])
+      }
+    }
+    wsRef.current = ws
+    return () => ws.close()
+  }, [roomId, name])
+
+  const userRank = leaderboard.findIndex(([n]) => n === name) + 1
+
   return (
     <div className="container" style={{ paddingTop: '3rem', paddingBottom: '3rem', minHeight: '100vh' }}>
-      <div className="card animate-fade-in" style={{ maxWidth: '800px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 'var(--space-6)' }}>
-          <div style={{ fontSize: '4rem', marginBottom: 'var(--space-3)' }}>🎉</div>
-          <h2>Quiz Complete!</h2>
-          <div style={{
-            fontSize: '3rem',
-            fontWeight: 'var(--font-extrabold)',
-            color: 'var(--color-primary-600)',
-            marginTop: 'var(--space-4)'
-          }}>
-            {total} points
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 'var(--space-6)', maxWidth: '1200px', margin: '0 auto' }}>
+        <div className="card animate-fade-in">
+          <div style={{ textAlign: 'center', marginBottom: 'var(--space-6)' }}>
+            <div style={{ fontSize: '4rem', marginBottom: 'var(--space-3)' }}>🎉</div>
+            <h2>Quiz Complete!</h2>
+            <div style={{
+              fontSize: '3rem',
+              fontWeight: 'var(--font-extrabold)',
+              color: 'var(--color-primary-600)',
+              marginTop: 'var(--space-4)'
+            }}>
+              {total} points
+            </div>
+            {userRank > 0 && (
+              <div style={{
+                fontSize: 'var(--text-xl)',
+                fontWeight: 'var(--font-semibold)',
+                color: 'var(--color-text-secondary)',
+                marginTop: 'var(--space-2)'
+              }}>
+                {userRank === 1 && '🥇 1st Place!'}
+                {userRank === 2 && '🥈 2nd Place!'}
+                {userRank === 3 && '🥉 3rd Place!'}
+                {userRank > 3 && `${userRank}${getOrdinalSuffix(userRank)} Place`}
+              </div>
+            )}
           </div>
-        </div>
 
         <div>
           <h3 style={{ marginBottom: 'var(--space-4)' }}>Your Performance</h3>
@@ -103,15 +145,20 @@ export default function ParticipantComplete(){
           )}
         </div>
 
-        <div className="alert" style={{
-          backgroundColor: 'var(--color-primary-50)',
-          borderColor: 'var(--color-primary-200)',
-          marginTop: 'var(--space-6)',
-          textAlign: 'center'
-        }}>
-          <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
-            Thanks for playing! 🎊
-          </p>
+          <div className="alert" style={{
+            backgroundColor: 'var(--color-primary-50)',
+            borderColor: 'var(--color-primary-200)',
+            marginTop: 'var(--space-6)',
+            textAlign: 'center'
+          }}>
+            <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
+              Thanks for playing! 🎊
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <Leaderboard entries={leaderboard} highlightName={name} />
         </div>
       </div>
     </div>

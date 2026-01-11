@@ -51,6 +51,9 @@ export default function ParticipantLobby() {
     return () => clearInterval(t)
   }, [deadline])
 
+  // Filter out admin from participants list
+  const actualParticipants = participants.filter(p => p !== 'admin')
+
   return (
     <div className="container" style={{ paddingTop: '3rem', minHeight: '100vh' }}>
       <div className="card animate-fade-in">
@@ -62,7 +65,7 @@ export default function ParticipantLobby() {
             </div>
             <div className="flex items-center gap-2">
               <span className="badge badge-primary">Room: {roomId}</span>
-              <span className="badge">{participants.length} {participants.length === 1 ? 'Player' : 'Players'}</span>
+              <span className="badge">{actualParticipants.length} {actualParticipants.length === 1 ? 'Player' : 'Players'}</span>
             </div>
           </div>
         </div>
@@ -76,13 +79,13 @@ export default function ParticipantLobby() {
 
         <div>
           <h3>Participants</h3>
-          {participants.length === 0 ? (
+          {actualParticipants.length === 0 ? (
             <div className="alert" style={{ backgroundColor: 'var(--color-neutral-100)', borderColor: 'var(--color-neutral-300)' }}>
               <p style={{ marginBottom: 0, color: 'var(--color-text-secondary)' }}>Waiting for players to join...</p>
             </div>
           ) : (
             <ul style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 'var(--space-2)', paddingLeft: 0, listStyle: 'none' }}>
-              {participants.map(p => (
+              {actualParticipants.map(p => (
                 <li key={p} className="card" style={{ padding: 'var(--space-3)', marginBottom: 0 }}>
                   <span style={{ fontWeight: 'var(--font-medium)' }}>{p}</span>
                 </li>

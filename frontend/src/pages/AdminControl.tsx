@@ -12,6 +12,8 @@ export default function AdminControl() {
   const [autoAdvance, setAutoAdvance] = useState<boolean>(false)
   const [autoDelay, setAutoDelay] = useState<number>(6)
   const [lastStats, setLastStats] = useState<any>(null)
+  const [logExpanded, setLogExpanded] = useState<boolean>(false)
+  const [answerCount, setAnswerCount] = useState<{answeredCount: number, totalParticipants: number} | null>(null)
 
   useEffect(() => {
     if (!roomId) return
@@ -27,6 +29,7 @@ export default function AdminControl() {
           const rest = prev.filter(r => !(r.name===msg.name && r.questionId===msg.questionId))
           return [...rest, { name: msg.name, questionId: msg.questionId, submittedAnswer: msg.submittedAnswer, isCorrect: !!msg.isCorrect, scoreAwarded: (msg.scoreAwarded||0) }]
         })
+        if (msg.type === "answer:count") setAnswerCount({ answeredCount: msg.answeredCount, totalParticipants: msg.totalParticipants })
       } catch {}
     }
     wsRef.current = ws
@@ -82,41 +85,72 @@ export default function AdminControl() {
           </div>
         </div>
 
-        {/* Main Content Grid */}
-        <div style={{display:'grid', gridTemplateColumns: '2fr 1fr', gap: 'var(--space-6)', marginBottom: 'var(--space-6)'}}>
-          {/* Log */}
-          <div className="card" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)' }}>
-            <h3 style={{ marginBottom: 'var(--space-3)' }}>Activity Log</h3>
-            <div style={{ maxHeight: '400px', overflowY: 'auto', backgroundColor: 'white', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>
+        {/* Leaderboard */}
+        <div className="card" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)', marginBottom: 'var(--space-6)' }}>
+          <h3 style={{ marginBottom: 'var(--space-3)' }}>Leaderboard</h3>
+          {leaderboard.length === 0 ? (
+            <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>No scores yet</p>
+          ) : (
+            <ol style={{ paddingLeft: 'var(--space-5)' }}>
+              {leaderboard.map(([n,s], idx) => (
+                <li key={n} style={{ marginBottom: 'var(--space-2)', fontSize: 'var(--text-base)' }}>
+                  <span style={{ fontWeight: idx < 3 ? 'var(--font-bold)' : 'var(--font-medium)' }}>
+                    {n}
+                  </span>
+                  <span style={{ color: 'var(--color-primary-600)', fontWeight: 'var(--font-semibold)', marginLeft: 'var(--space-2)' }}>
+                    {s} pts
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+
+        {/* Activity Log - Collapsible */}
+        <div className="card" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)', marginBottom: 'var(--space-6)' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: logExpanded ? 'var(--space-3)' : 0,
+              cursor: 'pointer',
+              userSelect: 'none'
+            }}
+            onClick={() => setLogExpanded(!logExpanded)}
+          >
+            <h3 style={{ marginBottom: 0 }}>Activity Log</h3>
+            <button
+              className="btn-sm btn-secondary"
+              style={{ fontSize: 'var(--text-sm)' }}
+            >
+              {logExpanded ? '▼ Collapse' : '▶ Expand'}
+            </button>
+          </div>
+          {logExpanded && (
+            <div style={{ maxHeight: '400px', overflowY: 'auto', backgroundColor: 'white', padding: 'var(--space-3)', borderRadius: 'var(--radius-md)', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)', marginTop: 'var(--space-3)' }}>
               <pre style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{log.join('\n')}</pre>
             </div>
-          </div>
-
-          {/* Leaderboard */}
-          <div className="card" style={{ padding: 'var(--space-4)', backgroundColor: 'var(--color-neutral-50)' }}>
-            <h3 style={{ marginBottom: 'var(--space-3)' }}>Leaderboard</h3>
-            {leaderboard.length === 0 ? (
-              <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>No scores yet</p>
-            ) : (
-              <ol style={{ paddingLeft: 'var(--space-5)' }}>
-                {leaderboard.map(([n,s], idx) => (
-                  <li key={n} style={{ marginBottom: 'var(--space-2)', fontSize: 'var(--text-base)' }}>
-                    <span style={{ fontWeight: idx < 3 ? 'var(--font-bold)' : 'var(--font-medium)' }}>
-                      {n}
-                    </span>
-                    <span style={{ color: 'var(--color-primary-600)', fontWeight: 'var(--font-semibold)', marginLeft: 'var(--space-2)' }}>
-                      {s} pts
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Responses Table */}
         <div>
-          <h3 style={{ marginBottom: 'var(--space-3)' }}>Current Question Responses</h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+            <h3 style={{ marginBottom: 0 }}>Current Question Responses</h3>
+            {answerCount && (
+              <div className="badge" style={{
+                fontSize: 'var(--text-base)',
+                padding: 'var(--space-2) var(--space-4)',
+                backgroundColor: answerCount.answeredCount === answerCount.totalParticipants ? 'var(--color-success-100)' : 'var(--color-primary-100)',
+                color: answerCount.answeredCount === answerCount.totalParticipants ? 'var(--color-success-700)' : 'var(--color-primary-700)',
+                border: `2px solid ${answerCount.answeredCount === answerCount.totalParticipants ? 'var(--color-success-400)' : 'var(--color-primary-400)'}`
+              }}>
+                {answerCount.answeredCount === answerCount.totalParticipants && '✓ '}
+                {answerCount.answeredCount} / {answerCount.totalParticipants} answered
+              </div>
+            )}
+          </div>
           {responses.length === 0 ? (
             <div className="alert" style={{ backgroundColor: 'var(--color-neutral-100)', borderColor: 'var(--color-neutral-300)' }}>
               <p style={{ marginBottom: 0, color: 'var(--color-text-secondary)' }}>No responses yet</p>

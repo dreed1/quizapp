@@ -1,6 +1,6 @@
 import React from 'react'
 
-export default function Leaderboard({ entries }: { entries: [string, number][] }) {
+export default function Leaderboard({ entries, highlightName }: { entries: [string, number][], highlightName?: string }) {
   const getMedalEmoji = (rank: number) => {
     if (rank === 0) return '🥇'
     if (rank === 1) return '🥈'
@@ -17,6 +17,7 @@ export default function Leaderboard({ entries }: { entries: [string, number][] }
         <ol style={{ paddingLeft: 0, listStyle: 'none', margin: 0 }}>
           {entries.map(([name, score], idx) => {
             const medal = getMedalEmoji(idx)
+            const isHighlighted = highlightName && name === highlightName
             return (
               <li
                 key={name}
@@ -27,7 +28,9 @@ export default function Leaderboard({ entries }: { entries: [string, number][] }
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  backgroundColor: idx < 3 ? 'var(--color-primary-50)' : 'white'
+                  backgroundColor: isHighlighted ? 'var(--color-primary-100)' : (idx < 3 ? 'var(--color-primary-50)' : 'white'),
+                  border: isHighlighted ? '2px solid var(--color-primary-500)' : undefined,
+                  boxShadow: isHighlighted ? '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' : undefined
                 }}
               >
                 <div className="flex items-center gap-3">
@@ -40,10 +43,11 @@ export default function Leaderboard({ entries }: { entries: [string, number][] }
                     {medal || `${idx + 1}.`}
                   </span>
                   <span style={{
-                    fontWeight: idx < 3 ? 'var(--font-bold)' : 'var(--font-medium)',
+                    fontWeight: isHighlighted || idx < 3 ? 'var(--font-bold)' : 'var(--font-medium)',
                     fontSize: 'var(--text-base)'
                   }}>
                     {name}
+                    {isHighlighted && <span style={{ marginLeft: 'var(--space-2)', fontSize: 'var(--text-sm)', color: 'var(--color-primary-600)' }}>(You)</span>}
                   </span>
                 </div>
                 <span style={{

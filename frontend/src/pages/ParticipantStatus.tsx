@@ -10,7 +10,10 @@ export default function ParticipantStatus(){
   const [leaderboard, setLeaderboard] = useState<[string, number][]>([])
   const wsRef = useRef<WebSocket | null>(null)
   const [lastReveal, setLastReveal] = useState<{questionId: string, correctAnswer: string, description?: string} | null>(null)
+  const [lastAnswer, setLastAnswer] = useState<{questionId: string, submittedAnswer: string} | null>(null)
   const navigate = useNavigate()
+  const [countdown, setCountdown] = useState<{until: number, message: string} | null>(null)
+  const [remaining, setRemaining] = useState<number>(0)
 
   useEffect(() => {
     if (!roomId || !name) return
@@ -30,10 +33,23 @@ export default function ParticipantStatus(){
         setLastReveal({ questionId: msg.questionId, correctAnswer: msg.correctAnswer, ...(msg.stats? {stats: msg.stats}: {}), ...(msg.distribution? {distribution: msg.distribution}: {}) })
         try { if (roomId) sessionStorage.setItem(`lastReveal:${roomId}`, JSON.stringify({ questionId: msg.questionId, correctAnswer: msg.correctAnswer })) } catch {}
       }
+      if (msg.type === 'status:countdown') {
+        setCountdown({ until: msg.until, message: msg.message })
+      }
     }
     wsRef.current = ws
     return () => ws.close()
   }, [roomId, name])
+
+  useEffect(() => {
+    if (!countdown) return
+    const t = setInterval(() => {
+      const now = Date.now() / 1000
+      setRemaining(countdown.until - now)
+      if (now > countdown.until) clearInterval(t)
+    }, 100)
+    return () => clearInterval(t)
+  }, [countdown])
 
   useEffect(() => {
     // Load last reveal from storage and enrich with description
@@ -51,6 +67,17 @@ export default function ParticipantStatus(){
         setLastReveal({ ...lr, description: q?.description })
       } catch {}
     })()
+  }, [roomId])
+
+  useEffect(() => {
+    // Load last answer from storage
+    if (!roomId) return
+    try {
+      const raw = sessionStorage.getItem(`lastAnswer:${roomId}`)
+      if (!raw) return
+      const la = JSON.parse(raw)
+      setLastAnswer(la)
+    } catch {}
   }, [roomId])
 
   return (
@@ -74,6 +101,21 @@ export default function ParticipantStatus(){
                     {lastReveal.description || lastReveal.questionId}
                   </div>
                 </div>
+                {lastAnswer && lastAnswer.questionId === lastReveal.questionId && (
+                  <div style={{ marginBottom: 'var(--space-3)' }}>
+                    <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-1)' }}>
+                      Your Answer
+                    </div>
+                    <div style={{
+                      fontSize: 'var(--text-lg)',
+                      fontWeight: 'var(--font-bold)',
+                      color: lastAnswer.submittedAnswer === lastReveal.correctAnswer ? 'var(--color-success-600)' : 'var(--color-error-600)'
+                    }}>
+                      {lastAnswer.submittedAnswer}
+                      {lastAnswer.submittedAnswer === lastReveal.correctAnswer ? ' ✓' : ' ✗'}
+                    </div>
+                  </div>
+                )}
                 <div style={{ marginBottom: (lastReveal as any).stats ? 'var(--space-3)' : 0 }}>
                   <div style={{ fontSize: 'var(--text-sm)', fontWeight: 'var(--font-medium)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-1)' }}>
                     Correct Answer
@@ -92,11 +134,18 @@ export default function ParticipantStatus(){
               </div>
             )}
 
-            <div className="alert" style={{ backgroundColor: 'var(--color-primary-50)', borderColor: 'var(--color-primary-200)', marginTop: 'var(--space-4)' }}>
-              <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
-                ⏳ Waiting for the next question...
-              </p>
-            </div>
+            {countdown && remaining > 0 ? (
+              <div className="countdown-timer mt-4">
+                <div className="countdown-label">{countdown.message} in</div>
+                <div className="countdown-value">{Math.max(0, Math.ceil(remaining))}s</div>
+              </div>
+            ) : (
+              <div className="alert" style={{ backgroundColor: 'var(--color-primary-50)', borderColor: 'var(--color-primary-200)', marginTop: 'var(--space-4)' }}>
+                <p style={{ marginBottom: 0, color: 'var(--color-primary-700)', fontWeight: 'var(--font-medium)' }}>
+                  ⏳ Waiting for the next question...
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
